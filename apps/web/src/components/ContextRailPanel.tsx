@@ -117,11 +117,11 @@ function ContextVisual({
           </div>
         )}
         {hover && url ? (
-          <div className="pointer-events-none absolute inset-x-2 bottom-2 top-2 z-10 overflow-hidden rounded-md border border-border/60 bg-background/95 shadow-md">
+          <div className="pointer-events-none absolute left-1/2 top-full z-20 mt-2 w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-md border border-border/60 bg-background p-1 shadow-lg">
             <img
               src={url}
               alt={title ?? "Context visual preview"}
-              className="size-full object-contain"
+              className="max-h-72 w-full object-contain"
             />
           </div>
         ) : null}
@@ -241,7 +241,9 @@ export function ContextRailPanel({
             environmentId={environmentId}
             threadId={threadRef.threadId}
             path={visualPath}
-            title={viewing.visualReference?.title}
+            {...(viewing.visualReference?.title !== undefined
+              ? { title: viewing.visualReference.title }
+              : {})}
             provenance={visualProvenance}
             isPinned={presentation.pinnedVisualPath !== null}
             onPin={() =>

@@ -1221,7 +1221,8 @@ const make = Effect.gen(function* () {
             ? input.fallbackText!
             : "";
       const extracted = extractThreadContextState(text);
-      const assistantText = extracted.emission !== null ? extracted.cleanedText : text;
+      // Always prefer cleanedText so malformed tags never leak into the transcript.
+      const assistantText = extracted.cleanedText;
       const hasRenderableText = hasRenderableAssistantText(assistantText);
 
       if (extracted.emission !== null) {
