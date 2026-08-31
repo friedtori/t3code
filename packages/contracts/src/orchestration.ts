@@ -331,6 +331,32 @@ export const OrchestrationProposedPlan = Schema.Struct({
 });
 export type OrchestrationProposedPlan = typeof OrchestrationProposedPlan.Type;
 
+export const OrchestrationThreadContextStateId = TrimmedNonEmptyString;
+export type OrchestrationThreadContextStateId = typeof OrchestrationThreadContextStateId.Type;
+
+export const OrchestrationThreadContextVisualReference = Schema.Struct({
+  path: Schema.optional(TrimmedNonEmptyString),
+  title: Schema.optional(TrimmedNonEmptyString),
+  provenance: Schema.Literals(["agent", "latest-tool", "pinned"]),
+});
+export type OrchestrationThreadContextVisualReference =
+  typeof OrchestrationThreadContextVisualReference.Type;
+
+export const OrchestrationThreadContextState = Schema.Struct({
+  id: OrchestrationThreadContextStateId,
+  turnId: Schema.NullOr(TurnId),
+  current: TrimmedNonEmptyString,
+  changed: TrimmedNonEmptyString,
+  open: TrimmedNonEmptyString,
+  visualReference: Schema.NullOr(OrchestrationThreadContextVisualReference),
+  reason: Schema.NullOr(TrimmedNonEmptyString),
+  toolSignal: Schema.NullOr(Schema.Literals(["high", "medium", "low"])),
+  rawEmission: TrimmedNonEmptyString,
+  markedIncorrectAt: Schema.NullOr(IsoDateTime),
+  createdAt: IsoDateTime,
+});
+export type OrchestrationThreadContextState = typeof OrchestrationThreadContextState.Type;
+
 const SourceProposedPlanReference = Schema.Struct({
   threadId: ThreadId,
   planId: OrchestrationProposedPlanId,
@@ -479,6 +505,9 @@ export const OrchestrationThread = Schema.Struct({
   deletedAt: Schema.NullOr(IsoDateTime),
   messages: Schema.Array(OrchestrationMessage),
   proposedPlans: Schema.Array(OrchestrationProposedPlan).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  contextStates: Schema.Array(OrchestrationThreadContextState).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   activities: Schema.Array(OrchestrationThreadActivity),
@@ -978,6 +1007,14 @@ const ThreadSessionStopCommand = Schema.Struct({
   onlyIfSettled: Schema.optional(Schema.Boolean),
 });
 
+const ThreadContextStateMarkIncorrectCommand = Schema.Struct({
+  type: Schema.Literal("thread.context-state.mark-incorrect"),
+  commandId: CommandId,
+  threadId: ThreadId,
+  contextStateId: OrchestrationThreadContextStateId,
+  createdAt: IsoDateTime,
+});
+
 const DispatchableClientOrchestrationCommand = Schema.Union([
   ProjectCreateCommand,
   ProjectMetaUpdateCommand,
@@ -1002,6 +1039,7 @@ const DispatchableClientOrchestrationCommand = Schema.Union([
   ThreadUserInputRespondCommand,
   ThreadCheckpointRevertCommand,
   ThreadSessionStopCommand,
+  ThreadContextStateMarkIncorrectCommand,
 ]);
 export type DispatchableClientOrchestrationCommand =
   typeof DispatchableClientOrchestrationCommand.Type;
@@ -1030,6 +1068,7 @@ export const ClientOrchestrationCommand = Schema.Union([
   ThreadUserInputRespondCommand,
   ThreadCheckpointRevertCommand,
   ThreadSessionStopCommand,
+  ThreadContextStateMarkIncorrectCommand,
 ]);
 export type ClientOrchestrationCommand = typeof ClientOrchestrationCommand.Type;
 
@@ -1065,6 +1104,14 @@ const ThreadProposedPlanUpsertCommand = Schema.Struct({
   commandId: CommandId,
   threadId: ThreadId,
   proposedPlan: OrchestrationProposedPlan,
+  createdAt: IsoDateTime,
+});
+
+const ThreadContextStateAppendCommand = Schema.Struct({
+  type: Schema.Literal("thread.context-state.append"),
+  commandId: CommandId,
+  threadId: ThreadId,
+  contextState: OrchestrationThreadContextState,
   createdAt: IsoDateTime,
 });
 
@@ -1111,6 +1158,7 @@ const InternalOrchestrationCommand = Schema.Union([
   ThreadMessageAssistantDeltaCommand,
   ThreadMessageAssistantCompleteCommand,
   ThreadProposedPlanUpsertCommand,
+  ThreadContextStateAppendCommand,
   ThreadTurnDiffCompleteCommand,
   ThreadActivityAppendCommand,
   ThreadRevertCompleteCommand,
@@ -1152,6 +1200,8 @@ export const OrchestrationEventType = Schema.Literals([
   "thread.session-stop-requested",
   "thread.session-set",
   "thread.proposed-plan-upserted",
+  "thread.context-state-appended",
+  "thread.context-state-marked-incorrect",
   "thread.turn-diff-completed",
   "thread.activity-appended",
 ]);
@@ -1373,6 +1423,17 @@ export const ThreadProposedPlanUpsertedPayload = Schema.Struct({
   proposedPlan: OrchestrationProposedPlan,
 });
 
+export const ThreadContextStateAppendedPayload = Schema.Struct({
+  threadId: ThreadId,
+  contextState: OrchestrationThreadContextState,
+});
+
+export const ThreadContextStateMarkedIncorrectPayload = Schema.Struct({
+  threadId: ThreadId,
+  contextStateId: OrchestrationThreadContextStateId,
+  markedIncorrectAt: IsoDateTime,
+});
+
 export const ThreadTurnDiffCompletedPayload = Schema.Struct({
   threadId: ThreadId,
   turnId: TurnId,
@@ -1558,6 +1619,16 @@ export const OrchestrationEvent = Schema.Union([
     ...EventBaseFields,
     type: Schema.Literal("thread.proposed-plan-upserted"),
     payload: ThreadProposedPlanUpsertedPayload,
+  }),
+  Schema.Struct({
+    ...EventBaseFields,
+    type: Schema.Literal("thread.context-state-appended"),
+    payload: ThreadContextStateAppendedPayload,
+  }),
+  Schema.Struct({
+    ...EventBaseFields,
+    type: Schema.Literal("thread.context-state-marked-incorrect"),
+    payload: ThreadContextStateMarkedIncorrectPayload,
   }),
   Schema.Struct({
     ...EventBaseFields,

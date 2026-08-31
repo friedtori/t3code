@@ -40,6 +40,7 @@ const baseThread: OrchestrationThread = {
   deletedAt: null,
   messages: [],
   proposedPlans: [],
+  contextStates: [],
   activities: [],
   checkpoints: [],
   session: null,

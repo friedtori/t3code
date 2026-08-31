@@ -77,6 +77,8 @@ export function shouldPublishAgentAwarenessEvent(event: OrchestrationEvent): boo
       // the authoritative starting/running state instead.
       return false;
     case "thread.proposed-plan-upserted":
+    case "thread.context-state-appended":
+    case "thread.context-state-marked-incorrect":
     case "thread.runtime-mode-set":
     case "thread.interaction-mode-set":
       return false;

@@ -18,6 +18,8 @@ import {
   ThreadPinReorderedPayload as ContractsThreadPinReorderedPayloadSchema,
   ThreadMessageSentPayload as ContractsThreadMessageSentPayloadSchema,
   ThreadProposedPlanUpsertedPayload as ContractsThreadProposedPlanUpsertedPayloadSchema,
+  ThreadContextStateAppendedPayload as ContractsThreadContextStateAppendedPayloadSchema,
+  ThreadContextStateMarkedIncorrectPayload as ContractsThreadContextStateMarkedIncorrectPayloadSchema,
   ThreadSessionSetPayload as ContractsThreadSessionSetPayloadSchema,
   ThreadTurnDiffCompletedPayload as ContractsThreadTurnDiffCompletedPayloadSchema,
   ThreadRevertedPayload as ContractsThreadRevertedPayloadSchema,
@@ -51,6 +53,9 @@ export const ThreadPinReorderedPayload = ContractsThreadPinReorderedPayloadSchem
 
 export const MessageSentPayloadSchema = ContractsThreadMessageSentPayloadSchema;
 export const ThreadProposedPlanUpsertedPayload = ContractsThreadProposedPlanUpsertedPayloadSchema;
+export const ThreadContextStateAppendedPayload = ContractsThreadContextStateAppendedPayloadSchema;
+export const ThreadContextStateMarkedIncorrectPayload =
+  ContractsThreadContextStateMarkedIncorrectPayloadSchema;
 export const ThreadSessionSetPayload = ContractsThreadSessionSetPayloadSchema;
 export const ThreadTurnDiffCompletedPayload = ContractsThreadTurnDiffCompletedPayloadSchema;
 export const ThreadRevertedPayload = ContractsThreadRevertedPayloadSchema;

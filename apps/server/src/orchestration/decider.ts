@@ -1303,6 +1303,53 @@ export const decideOrchestrationCommand = Effect.fn("decideOrchestrationCommand"
       };
     }
 
+    case "thread.context-state.append": {
+      yield* requireThread({
+        readModel,
+        command,
+        threadId: command.threadId,
+      });
+      return {
+        ...(yield* withEventBase({
+          aggregateKind: "thread",
+          aggregateId: command.threadId,
+          occurredAt: command.createdAt,
+          commandId: command.commandId,
+        })),
+        type: "thread.context-state-appended",
+        payload: {
+          threadId: command.threadId,
+          contextState: command.contextState,
+        },
+      };
+    }
+
+    case "thread.context-state.mark-incorrect": {
+      const thread = yield* requireThread({
+        readModel,
+        command,
+        threadId: command.threadId,
+      });
+      const exists = thread.contextStates.some((entry) => entry.id === command.contextStateId);
+      if (!exists) {
+        return [];
+      }
+      return {
+        ...(yield* withEventBase({
+          aggregateKind: "thread",
+          aggregateId: command.threadId,
+          occurredAt: command.createdAt,
+          commandId: command.commandId,
+        })),
+        type: "thread.context-state-marked-incorrect",
+        payload: {
+          threadId: command.threadId,
+          contextStateId: command.contextStateId,
+          markedIncorrectAt: command.createdAt,
+        },
+      };
+    }
+
     case "thread.turn.diff.complete": {
       yield* requireThread({
         readModel,

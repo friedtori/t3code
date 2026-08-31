@@ -33,7 +33,7 @@ A Git worktree used as an isolated workspace for a thread. If a thread has a `wo
 
 #### Thread
 
-The main durable unit of conversation and workspace history. In [the orchestration contracts][1], a thread holds messages, activities, checkpoints, and session-related state. See [projector.ts][4].
+The main durable unit of conversation and workspace history. In [the orchestration contracts][1], a thread holds messages, activities, checkpoints, context-state snapshots, and session-related state. See [projector.ts][4] and [context-rail.md](./context-rail.md).
 
 #### Turn
 

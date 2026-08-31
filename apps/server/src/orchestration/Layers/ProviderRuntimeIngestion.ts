@@ -45,6 +45,7 @@ import { projectActivityPayload } from "../ActivityPayloadProjection.ts";
 import { forkParked } from "../../serverActivation.ts";
 import { ServerSettingsService } from "../../serverSettings.ts";
 import { canReplaceThreadTitle } from "../threadTitles.ts";
+import { extractThreadContextState } from "../../provider/threadContextState.ts";
 
 const providerTurnKey = (threadId: ThreadId, turnId: TurnId) => `${threadId}:${turnId}`;
 const providerTaskKey = (threadId: ThreadId, taskId: string) => `${threadId}:${taskId}`;
@@ -1219,7 +1220,46 @@ const make = Effect.gen(function* () {
           : (input.fallbackText?.trim().length ?? 0) > 0
             ? input.fallbackText!
             : "";
-      const hasRenderableText = hasRenderableAssistantText(text);
+      const extracted = extractThreadContextState(text);
+      const assistantText = extracted.emission !== null ? extracted.cleanedText : text;
+      const hasRenderableText = hasRenderableAssistantText(assistantText);
+
+      if (extracted.emission !== null) {
+        const contextStateId = input.turnId
+          ? `ctx:${input.threadId}:turn:${input.turnId}`
+          : `ctx:${input.threadId}:${yield* crypto.randomUUIDv4}`;
+        const visualReference =
+          extracted.emission.visualReference === null
+            ? null
+            : {
+                provenance: "agent" as const,
+                ...(extracted.emission.visualReference.path !== undefined
+                  ? { path: extracted.emission.visualReference.path }
+                  : {}),
+                ...(extracted.emission.visualReference.title !== undefined
+                  ? { title: extracted.emission.visualReference.title }
+                  : {}),
+              };
+        yield* orchestrationEngine.dispatch({
+          type: "thread.context-state.append",
+          commandId: yield* providerCommandId(input.event, "context-state-append"),
+          threadId: input.threadId,
+          contextState: {
+            id: contextStateId,
+            turnId: input.turnId ?? null,
+            current: extracted.emission.current,
+            changed: extracted.emission.changed,
+            open: extracted.emission.open,
+            visualReference,
+            reason: extracted.emission.reason,
+            toolSignal: extracted.emission.toolSignal,
+            rawEmission: extracted.emission.rawEmission,
+            markedIncorrectAt: null,
+            createdAt: input.createdAt,
+          },
+          createdAt: input.createdAt,
+        });
+      }
 
       if (hasRenderableText) {
         yield* orchestrationEngine.dispatch({
@@ -1227,7 +1267,7 @@ const make = Effect.gen(function* () {
           commandId: yield* providerCommandId(input.event, input.finalDeltaCommandTag),
           threadId: input.threadId,
           messageId: input.messageId,
-          delta: text,
+          delta: assistantText,
           ...(input.turnId ? { turnId: input.turnId } : {}),
           createdAt: input.createdAt,
         });

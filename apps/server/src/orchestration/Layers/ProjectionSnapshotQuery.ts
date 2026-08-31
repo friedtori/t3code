@@ -21,8 +21,10 @@ import {
   type OrchestrationProject,
   type OrchestrationSession,
   type OrchestrationThreadActivity,
+  type OrchestrationThreadContextState,
   type OrchestrationThreadShell,
   ModelSelection,
+  OrchestrationThreadContextVisualReference,
   ProjectId,
   ThreadLinkedPullRequest,
   ThreadId,
@@ -51,6 +53,7 @@ import { ProjectionState } from "../../persistence/Services/ProjectionState.ts";
 import { ProjectionThreadActivity } from "../../persistence/Services/ProjectionThreadActivities.ts";
 import { ProjectionThreadMessage } from "../../persistence/Services/ProjectionThreadMessages.ts";
 import { ProjectionThreadProposedPlan } from "../../persistence/Services/ProjectionThreadProposedPlans.ts";
+import { ProjectionThreadContextState } from "../../persistence/Services/ProjectionThreadContextStates.ts";
 import { ProjectionThreadSession } from "../../persistence/Services/ProjectionThreadSessions.ts";
 import { ProjectionThread } from "../../persistence/Services/ProjectionThreads.ts";
 import {
@@ -87,6 +90,13 @@ const ProjectionThreadMessageDbRowSchema = ProjectionThreadMessage.mapFields(
   }),
 );
 const ProjectionThreadProposedPlanDbRowSchema = ProjectionThreadProposedPlan;
+const ProjectionThreadContextStateDbRowSchema = ProjectionThreadContextState.mapFields(
+  Struct.assign({
+    visualReference: Schema.NullOr(
+      Schema.fromJsonString(OrchestrationThreadContextVisualReference),
+    ),
+  }),
+);
 const ProjectionThreadDbRowSchema = ProjectionThread.mapFields(
   Struct.assign({
     modelSelection: Schema.fromJsonString(ModelSelection),
@@ -199,6 +209,7 @@ const REQUIRED_SNAPSHOT_PROJECTORS = [
   ORCHESTRATION_PROJECTOR_NAMES.threads,
   ORCHESTRATION_PROJECTOR_NAMES.threadMessages,
   ORCHESTRATION_PROJECTOR_NAMES.threadProposedPlans,
+  ORCHESTRATION_PROJECTOR_NAMES.threadContextStates,
   ORCHESTRATION_PROJECTOR_NAMES.threadActivities,
   ORCHESTRATION_PROJECTOR_NAMES.threadSessions,
   ORCHESTRATION_PROJECTOR_NAMES.checkpoints,
@@ -341,6 +352,24 @@ function mapProposedPlanRow(
     implementationThreadId: row.implementationThreadId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+function mapContextStateRow(
+  row: Schema.Schema.Type<typeof ProjectionThreadContextStateDbRowSchema>,
+): OrchestrationThreadContextState {
+  return {
+    id: row.stateId,
+    turnId: row.turnId,
+    current: row.current,
+    changed: row.changed,
+    open: row.open,
+    visualReference: row.visualReference,
+    reason: row.reason,
+    toolSignal: row.toolSignal,
+    rawEmission: row.rawEmission,
+    markedIncorrectAt: row.markedIncorrectAt,
+    createdAt: row.createdAt,
   };
 }
 
@@ -564,6 +593,29 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
           updated_at AS "updatedAt"
         FROM projection_thread_proposed_plans
         ORDER BY thread_id ASC, created_at ASC, plan_id ASC
+      `,
+  });
+
+  const listThreadContextStateRows = SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: ProjectionThreadContextStateDbRowSchema,
+    execute: () =>
+      sql`
+        SELECT
+          state_id AS "stateId",
+          thread_id AS "threadId",
+          turn_id AS "turnId",
+          current,
+          changed,
+          open,
+          visual_reference_json AS "visualReference",
+          reason,
+          tool_signal AS "toolSignal",
+          raw_emission AS "rawEmission",
+          marked_incorrect_at AS "markedIncorrectAt",
+          created_at AS "createdAt"
+        FROM projection_thread_context_states
+        ORDER BY thread_id ASC, created_at ASC, state_id ASC
       `,
   });
 
@@ -1011,6 +1063,30 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
         FROM projection_thread_proposed_plans
         WHERE thread_id = ${threadId}
         ORDER BY created_at ASC, plan_id ASC
+      `,
+  });
+
+  const listThreadContextStateRowsByThread = SqlSchema.findAll({
+    Request: ThreadIdLookupInput,
+    Result: ProjectionThreadContextStateDbRowSchema,
+    execute: ({ threadId }) =>
+      sql`
+        SELECT
+          state_id AS "stateId",
+          thread_id AS "threadId",
+          turn_id AS "turnId",
+          current,
+          changed,
+          open,
+          visual_reference_json AS "visualReference",
+          reason,
+          tool_signal AS "toolSignal",
+          raw_emission AS "rawEmission",
+          marked_incorrect_at AS "markedIncorrectAt",
+          created_at AS "createdAt"
+        FROM projection_thread_context_states
+        WHERE thread_id = ${threadId}
+        ORDER BY created_at ASC, state_id ASC
       `,
   });
 
@@ -1487,6 +1563,14 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
               ),
             ),
           ),
+          listThreadContextStateRows(undefined).pipe(
+            Effect.mapError(
+              toPersistenceSqlOrDecodeError(
+                "ProjectionSnapshotQuery.getSnapshot:listThreadContextStates:query",
+                "ProjectionSnapshotQuery.getSnapshot:listThreadContextStates:decodeRows",
+              ),
+            ),
+          ),
           listThreadActivityRows(undefined).pipe(
             Effect.mapError(
               toPersistenceSqlOrDecodeError(
@@ -1536,6 +1620,7 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
             threadRows,
             messageRows,
             proposedPlanRows,
+            contextStateRows,
             activityRows,
             sessionRows,
             checkpointRows,
@@ -1545,6 +1630,10 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
             Effect.gen(function* () {
               const messagesByThread = new Map<string, Array<OrchestrationMessage>>();
               const proposedPlansByThread = new Map<string, Array<OrchestrationProposedPlan>>();
+              const contextStatesByThread = new Map<
+                string,
+                Array<OrchestrationThreadContextState>
+              >();
               const activitiesByThread = new Map<string, Array<OrchestrationThreadActivity>>();
               const checkpointsByThread = new Map<string, Array<OrchestrationCheckpointSummary>>();
               const sessionsByThread = new Map<string, OrchestrationSession>();
@@ -1591,6 +1680,13 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
                   updatedAt: row.updatedAt,
                 });
                 proposedPlansByThread.set(row.threadId, threadProposedPlans);
+              }
+
+              for (const row of contextStateRows) {
+                updatedAt = maxIso(updatedAt, row.createdAt);
+                const threadContextStates = contextStatesByThread.get(row.threadId) ?? [];
+                threadContextStates.push(mapContextStateRow(row));
+                contextStatesByThread.set(row.threadId, threadContextStates);
               }
 
               for (const row of activityRows) {
@@ -1722,6 +1818,7 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
                 deletedAt: row.deletedAt,
                 messages: messagesByThread.get(row.threadId) ?? [],
                 proposedPlans: proposedPlansByThread.get(row.threadId) ?? [],
+                contextStates: contextStatesByThread.get(row.threadId) ?? [],
                 activities: activitiesByThread.get(row.threadId) ?? [],
                 checkpoints: checkpointsByThread.get(row.threadId) ?? [],
                 session: sessionsByThread.get(row.threadId) ?? null,
@@ -1777,6 +1874,14 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
               ),
             ),
           ),
+          listThreadContextStateRows(undefined).pipe(
+            Effect.mapError(
+              toPersistenceSqlOrDecodeError(
+                "ProjectionSnapshotQuery.getCommandReadModel:listThreadContextStates:query",
+                "ProjectionSnapshotQuery.getCommandReadModel:listThreadContextStates:decodeRows",
+              ),
+            ),
+          ),
           listThreadSessionRows(undefined).pipe(
             Effect.mapError(
               toPersistenceSqlOrDecodeError(
@@ -1805,7 +1910,15 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
       )
       .pipe(
         Effect.flatMap(
-          ([projectRows, threadRows, proposedPlanRows, sessionRows, latestTurnRows, stateRows]) =>
+          ([
+            projectRows,
+            threadRows,
+            proposedPlanRows,
+            contextStateRows,
+            sessionRows,
+            latestTurnRows,
+            stateRows,
+          ]) =>
             Effect.sync(() => {
               let updatedAt: string | null = null;
               const projects: OrchestrationProject[] = [];
@@ -1881,6 +1994,10 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
                 latestTurnByThread.set(row.threadId, mapLatestTurn(row));
               }
               const proposedPlansByThread = new Map<string, Array<OrchestrationProposedPlan>>();
+              const contextStatesByThread = new Map<
+                string,
+                Array<OrchestrationThreadContextState>
+              >();
               const sessionByThread = new Map<string, OrchestrationSession>();
 
               for (let index = 0; index < sessionRows.length; index += 1) {
@@ -1899,6 +2016,16 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
                 const threadProposedPlans = proposedPlansByThread.get(row.threadId) ?? [];
                 threadProposedPlans.push(mapProposedPlanRow(row));
                 proposedPlansByThread.set(row.threadId, threadProposedPlans);
+              }
+
+              for (let index = 0; index < contextStateRows.length; index += 1) {
+                const row = contextStateRows[index];
+                if (!row) {
+                  continue;
+                }
+                const threadContextStates = contextStatesByThread.get(row.threadId) ?? [];
+                threadContextStates.push(mapContextStateRow(row));
+                contextStatesByThread.set(row.threadId, threadContextStates);
               }
 
               for (let index = 0; index < threadRows.length; index += 1) {
@@ -1933,6 +2060,7 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
                   deletedAt: row.deletedAt,
                   messages: [],
                   proposedPlans: proposedPlansByThread.get(row.threadId) ?? [],
+                  contextStates: contextStatesByThread.get(row.threadId) ?? [],
                   activities: [],
                   checkpoints: [],
                   session: sessionByThread.get(row.threadId) ?? null,
@@ -2530,6 +2658,7 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
         threadRow,
         messageRows,
         proposedPlanRows,
+        contextStateRows,
         activityRows,
         pinnedActivityRows,
         checkpointRows,
@@ -2560,6 +2689,14 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
             toPersistenceSqlOrDecodeError(
               "ProjectionSnapshotQuery.getThreadDetailById:listPlans:query",
               "ProjectionSnapshotQuery.getThreadDetailById:listPlans:decodeRows",
+            ),
+          ),
+        ),
+        listThreadContextStateRowsByThread({ threadId }).pipe(
+          Effect.mapError(
+            toPersistenceSqlOrDecodeError(
+              "ProjectionSnapshotQuery.getThreadDetailById:listContextStates:query",
+              "ProjectionSnapshotQuery.getThreadDetailById:listContextStates:decodeRows",
             ),
           ),
         ),
@@ -2664,6 +2801,7 @@ const makeProjectionSnapshotQuery = Effect.gen(function* () {
           return message;
         }),
         proposedPlans: proposedPlanRows.map(mapProposedPlanRow),
+        contextStates: contextStateRows.map(mapContextStateRow),
         activities: selectedActivityRows.map((row) => {
           const activity = {
             id: row.activityId,
