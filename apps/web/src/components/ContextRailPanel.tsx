@@ -77,7 +77,11 @@ function ContextVisual({
   const url = asset._tag === "Success" ? asset.url : null;
 
   return (
-    <div className="relative space-y-1.5">
+    <div
+      className="relative z-10 space-y-1.5"
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+    >
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] uppercase tracking-wide text-muted-foreground/80">
           {visualLabel(provenance)}
@@ -104,24 +108,20 @@ function ContextVisual({
           </Button>
         </div>
       </div>
-      <div
-        className="relative overflow-hidden rounded-md border border-border/50 bg-muted/20"
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
-      >
+      <div className="relative rounded-md border border-border/50 bg-muted/20">
         {url ? (
-          <img src={url} alt={title ?? "Context visual"} className="max-h-36 w-full object-cover" />
+          <img src={url} alt={title ?? "Context visual"} className="max-h-36 w-full rounded-md object-cover" />
         ) : (
           <div className="flex h-24 items-center justify-center px-3 text-center text-xs text-muted-foreground">
             {title ?? path}
           </div>
         )}
         {hover && url ? (
-          <div className="pointer-events-none absolute left-1/2 top-full z-20 mt-2 w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-md border border-border/60 bg-background p-1 shadow-lg">
+          <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center rounded-md bg-background/95 p-1 shadow-md ring-1 ring-border/60">
             <img
               src={url}
               alt={title ?? "Context visual preview"}
-              className="max-h-72 w-full object-contain"
+              className="max-h-56 w-full object-contain"
             />
           </div>
         ) : null}
@@ -214,8 +214,10 @@ export function ContextRailPanel({
       <div className="flex flex-col gap-4 p-4">
         <header
           className={cn(
-            "space-y-0.5 transition-opacity duration-150",
-            composerFocused ? "opacity-100" : "opacity-70",
+            "space-y-0.5 border-l-2 pl-2.5 transition-[border-color,opacity] duration-150",
+            composerFocused
+              ? "border-foreground/40 opacity-100"
+              : "border-transparent opacity-70",
           )}
         >
           <p
