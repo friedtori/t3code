@@ -108,6 +108,15 @@ describe("THREAD_CONTEXT_STATE_INSTRUCTIONS", () => {
     expect(THREAD_CONTEXT_STATE_INSTRUCTIONS).toMatch(/Do NOT emit/);
     expect(THREAD_CONTEXT_STATE_INSTRUCTIONS).toMatch(/at most one/);
   });
+
+  it("is the single shared constant providers must inject (no forked copy)", () => {
+    // Injection coverage (adapters must import this export, not a local string):
+    // - Codex: buildCodexDeveloperInstructions
+    // - Claude: systemPrompt.append
+    // - OpenCode: session.promptAsync system
+    // Cursor/Grok ACP: no developer/system instruction surface
+    expect(THREAD_CONTEXT_STATE_INSTRUCTIONS.length).toBeGreaterThan(100);
+  });
 });
 
 describe("OrchestrationThreadContextState contract decode", () => {

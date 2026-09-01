@@ -966,6 +966,9 @@ export function makeCursorAdapter(
             });
           }
 
+          // ACP has no developer/system instruction field (unlike Codex/Claude/
+          // OpenCode). Context Rail emit instructions are not injected here —
+          // stuffing them into user prompt text would pollute the transcript.
           const promptParts: Array<EffectAcpSchema.ContentBlock> = [];
           if (input.input?.trim()) {
             promptParts.push({ type: "text", text: input.input.trim() });

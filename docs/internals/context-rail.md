@@ -15,7 +15,17 @@ Flow is one-way only: **agent → structured emission → rail → human**. Pres
 
 ## Emission
 
-Providers get `THREAD_CONTEXT_STATE_INSTRUCTIONS` (Codex developer instructions today). The model may emit at most one:
+Providers that expose a developer/system instruction surface get
+`THREAD_CONTEXT_STATE_INSTRUCTIONS` (shared constant — do not duplicate):
+
+| Provider      | Injection surface                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Codex         | `developer_instructions` via `buildCodexDeveloperInstructions`                                                                        |
+| Claude        | `systemPrompt.append` on the Claude Agent SDK preset                                                                                  |
+| OpenCode      | `system` on `session.promptAsync`                                                                                                     |
+| Cursor / Grok | **None** — ACP `session/new` and `session/prompt` have no developer/system instruction field; do not stuff this into user prompt text |
+
+The model may emit at most one:
 
 ```xml
 <thread_context_state>
