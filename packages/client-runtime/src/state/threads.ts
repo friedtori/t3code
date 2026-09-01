@@ -437,6 +437,7 @@ export const makeEnvironmentThreadState = Effect.fn("EnvironmentThreadState.make
         messages: mergeById(older.messages, loaded.messages),
         activities: mergeById(older.activities, loaded.activities),
         proposedPlans: mergeById(older.proposedPlans, loaded.proposedPlans),
+        contextStates: mergeById(older.contextStates, loaded.contextStates),
         checkpoints: [
           ...older.checkpoints.filter((row) => !seenCheckpoints.has(row.turnId)),
           ...loaded.checkpoints,

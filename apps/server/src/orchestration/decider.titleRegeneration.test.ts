@@ -37,6 +37,7 @@ const readModel: OrchestrationReadModel = {
       deletedAt: null,
       messages: [],
       proposedPlans: [],
+      contextStates: [],
       activities: [],
       checkpoints: [],
       session: null,

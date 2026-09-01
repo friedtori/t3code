@@ -463,6 +463,8 @@ describe("buildCodexDeveloperInstructions", () => {
     NodeAssert.match(instructions, /T3 Code/);
     NodeAssert.match(instructions, /Codex harness/);
     NodeAssert.match(instructions, /as gpt-5\.3-codex with high reasoning effort/);
+    NodeAssert.match(instructions, /thread_context_state/);
+    NodeAssert.match(instructions, /Context Rail/);
   });
 
   it("includes runtime info alongside plan mode instructions", () => {

@@ -21,6 +21,8 @@ import {
   ThreadInteractionModeSetPayload,
   ThreadMetaUpdatedPayload,
   ThreadProposedPlanUpsertedPayload,
+  ThreadContextStateAppendedPayload,
+  ThreadContextStateMarkedIncorrectPayload,
   ThreadRuntimeModeSetPayload,
   ThreadSettledPayload,
   ThreadPinnedPayload,
@@ -38,6 +40,7 @@ import {
 type ThreadPatch = Partial<Omit<OrchestrationThread, "id" | "projectId">>;
 const MAX_THREAD_MESSAGES = 2_000;
 const MAX_THREAD_CHECKPOINTS = 500;
+const MAX_THREAD_CONTEXT_STATES = 20;
 
 function checkpointStatusToLatestTurnState(status: "ready" | "missing" | "error") {
   if (status === "error") return "error" as const;
@@ -654,6 +657,64 @@ export function projectEvent(
           ...nextBase,
           threads: updateThread(nextBase.threads, payload.threadId, {
             proposedPlans,
+            updatedAt: event.occurredAt,
+          }),
+        };
+      });
+
+    case "thread.context-state-appended":
+      return Effect.gen(function* () {
+        const payload = yield* decodeForEvent(
+          ThreadContextStateAppendedPayload,
+          event.payload,
+          event.type,
+          "payload",
+        );
+        const thread = nextBase.threads.find((entry) => entry.id === payload.threadId);
+        if (!thread) {
+          return nextBase;
+        }
+
+        const contextStates = [
+          ...thread.contextStates.filter((entry) => entry.id !== payload.contextState.id),
+          payload.contextState,
+        ]
+          .toSorted(
+            (left, right) =>
+              left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+          )
+          .slice(-MAX_THREAD_CONTEXT_STATES);
+
+        return {
+          ...nextBase,
+          threads: updateThread(nextBase.threads, payload.threadId, {
+            contextStates,
+            updatedAt: event.occurredAt,
+          }),
+        };
+      });
+
+    case "thread.context-state-marked-incorrect":
+      return Effect.gen(function* () {
+        const payload = yield* decodeForEvent(
+          ThreadContextStateMarkedIncorrectPayload,
+          event.payload,
+          event.type,
+          "payload",
+        );
+        const thread = nextBase.threads.find((entry) => entry.id === payload.threadId);
+        if (!thread) {
+          return nextBase;
+        }
+
+        return {
+          ...nextBase,
+          threads: updateThread(nextBase.threads, payload.threadId, {
+            contextStates: thread.contextStates.map((entry) =>
+              entry.id === payload.contextStateId
+                ? { ...entry, markedIncorrectAt: payload.markedIncorrectAt }
+                : entry,
+            ),
             updatedAt: event.occurredAt,
           }),
         };

@@ -23,6 +23,11 @@ const proposedPlanOrder = O.combine<OrchestrationThread["proposedPlans"][number]
   O.mapInput(O.String, (p) => p.id),
 );
 
+const contextStateOrder = O.combine<OrchestrationThread["contextStates"][number]>(
+  O.mapInput(O.String, (entry) => entry.createdAt),
+  O.mapInput(O.String, (entry) => entry.id),
+);
+
 const checkpointOrder = O.mapInput(
   O.Number,
   (cp: OrchestrationThread["checkpoints"][number]) =>
@@ -98,6 +103,7 @@ export function applyThreadDetailEvent(
           deletedAt: null,
           messages: [],
           proposedPlans: [],
+          contextStates: [],
           activities: [],
           checkpoints: [],
           session: null,
@@ -468,6 +474,39 @@ export function applyThreadDetailEvent(
       return {
         kind: "updated",
         thread: { ...thread, proposedPlans, updatedAt: event.occurredAt },
+      };
+    }
+
+    // ── Context rail snapshots ──────────────────────────────────────
+    case "thread.context-state-appended": {
+      const contextState = event.payload.contextState;
+      const contextStates = pipe(
+        thread.contextStates,
+        Arr.filter((entry) => entry.id !== contextState.id),
+        Arr.append(contextState),
+        Arr.sort(contextStateOrder),
+        Arr.takeRight(20),
+      );
+      return {
+        kind: "updated",
+        thread: { ...thread, contextStates, updatedAt: event.occurredAt },
+      };
+    }
+
+    case "thread.context-state-marked-incorrect": {
+      const { contextStateId, markedIncorrectAt } = event.payload;
+      if (!thread.contextStates.some((entry) => entry.id === contextStateId)) {
+        return { kind: "unchanged" };
+      }
+      return {
+        kind: "updated",
+        thread: {
+          ...thread,
+          contextStates: thread.contextStates.map((entry) =>
+            entry.id === contextStateId ? { ...entry, markedIncorrectAt } : entry,
+          ),
+          updatedAt: event.occurredAt,
+        },
       };
     }
 

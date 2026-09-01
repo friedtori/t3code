@@ -1539,6 +1539,9 @@ export function makeGrokAdapter(grokSettings: GrokSettings, options?: GrokAdapte
                     } satisfies EffectAcpSchema.ContentBlock;
                   }),
               );
+              // ACP has no developer/system instruction field (unlike Codex/Claude/
+              // OpenCode). Context Rail emit instructions are not injected here —
+              // stuffing them into user prompt text would pollute the transcript.
               const promptParts: Array<EffectAcpSchema.ContentBlock> = [
                 ...(text ? [{ type: "text" as const, text }] : []),
                 ...imagePromptParts,

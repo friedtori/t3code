@@ -224,6 +224,7 @@ function makeThread(
     deletedAt: null,
     messages: [],
     proposedPlans: [],
+    contextStates: [],
     activities: [],
     checkpoints: [],
     session: null,

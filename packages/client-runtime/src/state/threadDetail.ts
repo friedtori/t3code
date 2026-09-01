@@ -6,6 +6,7 @@ import type {
   OrchestrationSession,
   OrchestrationThread,
   OrchestrationThreadActivity,
+  OrchestrationThreadContextState,
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -20,6 +21,7 @@ import { THREAD_STATE_IDLE_TTL_MS } from "./threadRetention.ts";
 const EMPTY_MESSAGES: ReadonlyArray<OrchestrationMessage> = Object.freeze([]);
 const EMPTY_ACTIVITIES: ReadonlyArray<OrchestrationThreadActivity> = Object.freeze([]);
 const EMPTY_PROPOSED_PLANS: ReadonlyArray<OrchestrationProposedPlan> = Object.freeze([]);
+const EMPTY_CONTEXT_STATES: ReadonlyArray<OrchestrationThreadContextState> = Object.freeze([]);
 const EMPTY_CHECKPOINTS: ReadonlyArray<OrchestrationCheckpointSummary> = Object.freeze([]);
 
 /**
@@ -148,6 +150,16 @@ export function createEnvironmentThreadDetailAtoms<E>(
     ),
   );
 
+  const threadContextStatesAtomFamily = Atom.family((key: string) =>
+    Atom.make(
+      (get): ReadonlyArray<OrchestrationThreadContextState> =>
+        get(threadDetailAtomFamily(key))?.contextStates ?? EMPTY_CONTEXT_STATES,
+    ).pipe(
+      Atom.setIdleTTL(THREAD_STATE_IDLE_TTL_MS),
+      Atom.withLabel(`environment-thread-context-states:${key}`),
+    ),
+  );
+
   const threadCheckpointsAtomFamily = Atom.family((key: string) =>
     Atom.make(
       (get): ReadonlyArray<OrchestrationCheckpointSummary> =>
@@ -184,6 +196,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
     messagesAtom: (ref: ScopedThreadRef) => threadMessagesAtomFamily(threadKey(ref)),
     activitiesAtom: (ref: ScopedThreadRef) => threadActivitiesAtomFamily(threadKey(ref)),
     proposedPlansAtom: (ref: ScopedThreadRef) => threadProposedPlansAtomFamily(threadKey(ref)),
+    contextStatesAtom: (ref: ScopedThreadRef) => threadContextStatesAtomFamily(threadKey(ref)),
     checkpointsAtom: (ref: ScopedThreadRef) => threadCheckpointsAtomFamily(threadKey(ref)),
     sessionAtom: (ref: ScopedThreadRef) => threadSessionAtomFamily(threadKey(ref)),
     latestTurnAtom: (ref: ScopedThreadRef) => threadLatestTurnAtomFamily(threadKey(ref)),

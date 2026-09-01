@@ -28,6 +28,7 @@ import {
   type UnsettleThreadInput,
   type UnsnoozeThreadInput,
   type UpdateThreadMetadataInput,
+  type MarkThreadContextStateIncorrectInput,
   archiveThread,
   createThread,
   deleteThread,
@@ -43,6 +44,7 @@ import {
   snoozeThread,
   startThreadTurn,
   stopThreadSession,
+  markThreadContextStateIncorrect,
   unarchiveThread,
   unpinThread,
   unsettleThread,
@@ -72,6 +74,7 @@ export type {
   UnsettleThreadInput,
   UnsnoozeThreadInput,
   UpdateThreadMetadataInput,
+  MarkThreadContextStateIncorrectInput,
 } from "../operations/commands.ts";
 
 export function createThreadEnvironmentAtoms<R, E>(
@@ -201,6 +204,13 @@ export function createThreadEnvironmentAtoms<R, E>(
     stopSession: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:stop-session",
       execute: (input: StopThreadSessionInput) => stopThreadSession(input),
+      scheduler,
+      concurrency,
+    }),
+    markContextStateIncorrect: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:mark-context-state-incorrect",
+      execute: (input: MarkThreadContextStateIncorrectInput) =>
+        markThreadContextStateIncorrect(input),
       scheduler,
       concurrency,
     }),
